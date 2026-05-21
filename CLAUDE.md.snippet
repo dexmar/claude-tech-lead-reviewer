@@ -1,0 +1,21 @@
+
+- **Brainstorm review gates — Tech-Lead-reviewer subagent** *(installed <DATE_INSTALLED> for <PROJECT_OR_CONTEXT>; source: github.com/dexmar/claude-tech-lead-reviewer)*. During any brainstorming session (design → spec → plan), the brainstormer MUST dispatch the `tech-lead-reviewer` subagent at four gates:
+  1. **Approach selected** — after proposing 2-3 approaches and selecting one, BEFORE presenting the first design section.
+  2. **Design section locked** — after each design section is approved by the user, BEFORE presenting the next section.
+  3. **Spec finalized** — after writing the spec document, BEFORE asking the user to review it.
+  4. **Plan finalized** — after the implementation plan's self-review completes, BEFORE invoking any implementation/execution step. Gate 4 catches plan-vs-spec translation accuracy (file-path drift, line-number drift, type-consistency across tasks, implementability, phase-ordering, verification-battery completeness). Gate 4 does NOT re-litigate Gate 1-3 decisions.
+
+  Pass the reviewer (a) the relevant artifact (the chosen-approach summary, the locked section text, the spec file path, or the plan file path) and (b) the gate name. The subagent (`.claude/agents/tech-lead-reviewer.md`) contains gate-specific evaluation prompts.
+
+  **MUST-respond rule:** For every Critical or Important finding the reviewer returns, the brainstormer MUST do one of:
+  - **Fix** the artifact (update the approach / section / spec / plan text);
+  - **Justify** inline in the artifact why the finding doesn't apply (a short paragraph: the reviewer's concern is wrong or out-of-scope, with evidence); OR
+  - **Escalate** to the user when the finding raises a genuine taste / scope / strategy decision the brainstormer can't unilaterally resolve.
+
+  Nit findings are optional. **No proceeding to the next gate with unaddressed Critical/Important findings.** A reviewer green verdict requires citations (see subagent's output format) — a bare "LGTM" is a process failure, not an approval.
+
+  **Verdict semantics (binding, enforced at the subagent's output format):** ✅ READY is structurally permitted ONLY when there are **zero Critical AND zero Important findings**. Any number of Nits is compatible with ✅ READY. When at least one Critical or Important finding is present, the reviewer MUST emit ⚠️ CHANGES_REQUESTED. Verdict line and finding count agree at source.
+
+  **Fix → re-review loop is unbroken.** After every Fix or Justify response to a Critical or Important finding, the brainstormer MUST re-dispatch the same reviewer to verify the fix is sound. The brainstormer **cannot** self-grade a fix as "too small to re-review," "precision-only," or "obviously correct" — the convention's value depends on every fix being independently verified, including fixes to fixes. Nth-pass re-reviews are normal; new issues surfaced on re-review are the convention working as designed, not failure. The loop ends only when the reviewer emits ✅ READY (zero Critical and zero Important), OR when the brainstormer escalates a finding to the user as a taste/scope/strategy decision.
+
+  **Why:** brainstorm-phase rigor is structurally hard for the brainstormer alone — the same author who hand-waves a claim is the worst person to catch their own hand-wave. The reviewer is the second pair of eyes at the moment a decision becomes load-bearing, before it calcifies into downstream sections. It is the brainstorm + plan-phase mirror of the two-stage post-implementation code review.
